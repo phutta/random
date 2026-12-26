@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="th" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>แอปสุ่มชื่ออัจฉริยะ - Lucky Name Picker</title>
+
+    <!-- โหลดฟอนต์ Google Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&display=swap" rel="stylesheet">
+
+    <!-- โหลด Tailwind CSS สำหรับตกแต่ง UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Google Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+                        display: ['"Google Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+                    },
+                    animation: {
+                        'pop-in': 'popIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'shake': 'shake 0.4s ease-in-out',
+                    },
+                    keyframes: {
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.86) translateY(8px)' },
+                            '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+                        },
+                        shake: {
+                            '0%, 100%': { transform: 'translateX(0)' },
+                            '25%': { transform: 'translateX(-6px)' },
+                            '75%': { transform: 'translateX(6px)' },
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        :root {
+            --font-primary: 'Google Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            --font-display: 'Google Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body, button, input, textarea, select, kbd {
+            font-family: var(--font-primary);
+        }
+
+        body {
+            margin: 0;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            letter-spacing: 0.01em;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: var(--font-display);
+        }
+
+        /* ซ่อนลูกศรขึ้นลงของ input number ให้ดูสะอาดตา */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* ปรับแต่ง Scrollbar ให้ดูสะอาดตา */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.45);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 0.7);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, ::before, ::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-300 selection:bg-indigo-600 selection:text-white">
+
+    <!-- Canvas สำหรับแสดงเอฟเฟกต์พลุกระดาษ (Confetti) -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full" aria-hidden="true"></canvas>
+
+    <!-- กล่องแจ้งเตือนแบบ Toast (ใช้แทน alert) -->
+    <div id="toast-container" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- กล่องยืนยันคำสั่งแบบ Modal (ใช้แทน confirm) -->
+    <div id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 transition-opacity">
+        <div id="confirm-dialog-box" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl animate-pop-in">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900 dark:text-white">ยืนยันการดำเนินการ</h3>
+            </div>
+            <p id="confirm-message" class="text-slate-600 dark:text-slate-300 text-sm mb-6 leading-relaxed">คุณต้องการดำเนินการนี้ใช่หรือไม่?</p>
+            <div class="flex justify-end gap-2.5">
+                <button type="button" id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors">
+                    ยกเลิก
+                </button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 transition-colors">
+                    ยืนยัน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ส่วนหัวของแอปพลิเคชัน (Navbar) -->
+    <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400 bg-clip-text text-transparent truncate">
+                        สุ่มชื่อผู้โชคดี
+                    </h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">ระบบสุ่มรายชื่ออัจฉริยะ โปร่งใส ยุติธรรมด้วย Cryptographic Shuffle</p>
+                </div>
+            </div>
+
+            <!-- ปุ่มควบคุมเสียงและโหมดมืด/สว่าง -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="sound-toggle-btn" title="เปิด/ปิดเสียงเอฟเฟกต์" aria-pressed="true" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors" aria-label="เปิดหรือปิดเสียงเอฟเฟกต์">
+                    <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-5 h-5 hidden text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                    </svg>
+                </button>
+
+                <button type="button" id="theme-toggle-btn" title="สลับโหมดสี" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors" aria-label="สลับธีมมืดหรือสว่าง">
+                    <svg id="icon-sun" class="w-5 h-5 hidden text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- พื้นที่เนื้อหาหลัก -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- คอลัมน์ซ้าย (7 ส่วน): เวทีสุ่มรายชื่อและผลลัพธ์ -->
+            <section class="lg:col-span-7 flex flex-col gap-5">
+
+                <!-- การ์ดแสดงผลผู้ชนะ -->
+                <div class="relative overflow-hidden bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-xl shadow-slate-200/40 dark:shadow-none flex flex-col items-center justify-center min-h-[340px] sm:min-h-[400px] text-center">
+
+                    <!-- แสงตกแต่งพื้นหลัง -->
+                    <div class="absolute -top-24 -right-24 w-64 h-64 bg-indigo-500/10 dark:bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" aria-hidden="true"></div>
+                    <div class="absolute -bottom-24 -left-24 w-64 h-64 bg-violet-500/10 dark:bg-violet-500/15 rounded-full blur-3xl pointer-events-none" aria-hidden="true"></div>
+
+                    <!-- ป้ายสถานะด้านบน -->
+                    <div id="stage-badge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/60 mb-6 z-10">
+                        <span id="stage-dot" class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+                        <span id="stage-badge-text">พร้อมสำหรับการสุ่ม</span>
+                    </div>
+
+                    <!-- พื้นที่แสดงชื่อขณะวิ่งและผลลัพธ์ -->
+                    <div id="result-display-area" aria-live="polite" class="w-full flex-1 flex flex-col items-center justify-center my-2 z-10">
+                        <div id="placeholder-view" class="flex flex-col items-center text-slate-400 dark:text-slate-500">
+                            <svg class="w-16 h-16 mb-3 opacity-45" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            <p class="text-base sm:text-lg font-medium text-slate-600 dark:text-slate-300">
+                                กดปุ่ม <span class="text-indigo-600 dark:text-indigo-400 font-semibold">"เริ่มสุ่มรายชื่อ"</span> ด้านล่าง
+                            </p>
+                            <p class="text-xs sm:text-sm mt-1.5">
+                                หรือกดปุ่ม <kbd class="px-2 py-0.5 text-xs font-display font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-md">Spacebar</kbd> เพื่อสุ่มทันที
+                            </p>
+                        </div>
+
+                        <!-- แสดงชื่อที่กำลังสุ่มทีละชื่อ -->
+                        <div id="rolling-view" class="hidden w-full">
+                            <div id="rolling-name" class="font-display text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-slate-800 dark:text-white break-words px-2 py-4 transition-transform duration-75">
+                                ...
+                            </div>
+                        </div>
+
+                        <!-- แสดงผลผู้ชนะ (รองรับ 1 คน หรือหลายคน) -->
+                        <div id="winners-view" class="hidden w-full flex flex-col items-center">
+                            <div id="winners-list" class="w-full flex flex-wrap items-center justify-center gap-3"></div>
+                        </div>
+                    </div>
+
+                    <!-- ปุ่มกดสุ่มหลัก -->
+                    <div class="w-full max-w-md mt-6 z-10">
+                        <button type="button" id="spin-btn" class="w-full py-4 px-6 rounded-2xl font-bold text-lg text-white bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 hover:from-indigo-500 hover:via-violet-500 hover:to-purple-500 active:scale-[0.98] shadow-lg shadow-indigo-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 transition-all duration-200 flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed">
+                            <svg id="spin-btn-icon" class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            <span id="spin-btn-text">เริ่มสุ่มรายชื่อ</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- การ์ดตั้งค่าการสุ่ม -->
+                <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                    <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-indigo-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                        </svg>
+                        ตั้งค่ากติกาการสุ่ม
+                    </h2>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- จำนวนผู้ชนะต่อครั้ง -->
+                        <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+                            <div>
+                                <label for="winner-count" class="text-sm font-semibold text-slate-800 dark:text-slate-200 block">จำนวนผู้ชนะต่อครั้ง</label>
+                                <span class="text-xs text-slate-500 dark:text-slate-400">สุ่มพร้อมกัน 1 - 20 ชื่อ</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" id="dec-winner-btn" aria-label="ลดจำนวนผู้ชนะ" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 flex items-center justify-center font-bold hover:bg-slate-100 dark:hover:bg-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors">−</button>
+                                <input type="number" id="winner-count" value="1" min="1" max="20" inputmode="numeric" class="w-11 text-center font-display font-bold text-indigo-600 dark:text-indigo-400 bg-transparent rounded-md py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                                <button type="button" id="inc-winner-btn" aria-label="เพิ่มจำนวนผู้ชนะ" class="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 flex items-center justify-center font-bold hover:bg-slate-100 dark:hover:bg-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors">+</button>
+                            </div>
+                        </div>
+
+                        <!-- ตัดชื่อผู้ชนะออกอัตโนมัติ -->
+                        <label for="auto-remove-toggle" class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 cursor-pointer select-none">
+                            <div>
+                                <span class="text-sm font-semibold text-slate-800 dark:text-slate-200 block">ตัดชื่อที่สุ่มได้ออก</span>
+                                <span class="text-xs text-slate-500 dark:text-slate-400">ป้องกันการสุ่มได้ชื่อซ้ำ</span>
+                            </div>
+                            <div class="relative inline-flex items-center shrink-0">
+                                <input type="checkbox" id="auto-remove-toggle" class="sr-only peer" checked>
+                                <div class="w-11 h-6 bg-slate-300 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <!-- คอลัมน์ขวา (5 ส่วน): จัดการรายชื่อและประวัติ -->
+            <section class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden flex flex-col">
+
+                <!-- แถบเลือกแท็บ (รายชื่อทั้งหมด / ประวัติผู้ชนะ) -->
+                <div role="tablist" aria-label="จัดการรายชื่อและประวัติผู้ชนะ" class="grid grid-cols-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-1.5 gap-1.5">
+                    <button type="button" id="tab-participants" role="tab" aria-selected="true" aria-controls="panel-participants" class="py-2.5 px-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        <span>รายชื่อทั้งหมด</span>
+                        <span id="participant-count-badge" class="px-2 py-0.5 text-xs font-display rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">0</span>
+                    </button>
+                    <button type="button" id="tab-history" role="tab" aria-selected="false" aria-controls="panel-history" class="py-2.5 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                        <span>ผู้ชนะแล้ว</span>
+                        <span id="history-count-badge" class="px-2 py-0.5 text-xs font-display rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+                    </button>
+                </div>
+
+                <!-- เนื้อหาแท็บ 1: รายชื่อผู้เข้าร่วม -->
+                <div id="panel-participants" role="tabpanel" aria-labelledby="tab-participants" class="p-5 flex flex-col gap-4">
+
+                    <!-- ชุดรายชื่อตัวอย่างสำเร็จรูป (กำกับชัดเจนว่าเป็นข้อมูลตัวอย่าง) -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">ข้อมูลตัวอย่าง:</span>
+                        <button type="button" data-preset="students" class="preset-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:text-indigo-600 dark:hover:text-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors">
+                            รายชื่อนักเรียน
+                        </button>
+                        <button type="button" data-preset="team" class="preset-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:text-indigo-600 dark:hover:text-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors">
+                            ทีมงานออฟฟิศ
+                        </button>
+                        <button type="button" data-preset="food" class="preset-btn px-2.5 py-1 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:text-indigo-600 dark:hover:text-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors">
+                            มื้อนี้กินอะไรดี
+                        </button>
+                    </div>
+
+                    <!-- กล่องกรอกรายชื่อ -->
+                    <div class="relative">
+                        <label for="names-textarea" class="sr-only">รายชื่อสำหรับสุ่ม (1 บรรทัด ต่อ 1 รายชื่อ)</label>
+                        <textarea id="names-textarea" rows="11" placeholder="พิมพ์หรือวางรายชื่อที่นี่ (1 บรรทัด ต่อ 1 รายชื่อ)&#10;เช่น:&#10;สมชาย ใจดี&#10;สมหญิง รักเรียน&#10;มานะ อดทน" class="w-full p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-indigo-500 dark:focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none text-sm sm:text-base leading-relaxed resize-y transition-all"></textarea>
+                    </div>
+
+                    <!-- เครื่องมือจัดการรายชื่อ -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button type="button" id="shuffle-list-btn" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors flex items-center justify-center gap-1.5" title="สลับลำดับรายชื่อ">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span>สลับลำดับ</span>
+                        </button>
+
+                        <button type="button" id="dedupe-list-btn" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors flex items-center justify-center gap-1.5" title="ลบชื่อที่ซ้ำกันออก">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>ลบชื่อซ้ำ</span>
+                        </button>
+
+                        <label class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 focus-within:ring-2 focus-within:ring-indigo-500 transition-colors flex items-center justify-center gap-1.5 cursor-pointer" title="นำเข้าไฟล์ .txt หรือ .csv">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                            <span>นำเข้าไฟล์</span>
+                            <input type="file" id="import-file-input" accept=".txt,.csv" class="sr-only">
+                        </label>
+
+                        <button type="button" id="clear-list-btn" class="py-2 px-3 rounded-xl text-xs font-semibold bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 transition-colors flex items-center justify-center gap-1.5" title="ล้างรายชื่อทั้งหมด">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            <span>ล้างทั้งหมด</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- เนื้อหาแท็บ 2: ประวัติผู้ชนะ -->
+                <div id="panel-history" role="tabpanel" aria-labelledby="tab-history" class="hidden p-5 flex flex-col gap-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">รายชื่อผู้ที่ได้รับการสุ่มเลือกไปแล้ว</p>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="copy-history-btn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors flex items-center gap-1">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                                <span>คัดลอก</span>
+                            </button>
+                            <button type="button" id="restore-history-btn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition-colors" title="นำรายชื่อผู้ชนะทั้งหมดกลับไปสุ่มใหม่">
+                                คืนค่าทั้งหมด
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- รายการผู้ชนะ -->
+                    <div id="history-list-container" class="min-h-[260px] max-h-[340px] overflow-y-auto space-y-2 pr-1">
+                        <div id="empty-history-msg" class="h-60 flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 text-center">
+                            <svg class="w-12 h-12 mb-2 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <p class="text-sm font-medium">ยังไม่มีประวัติผู้ชนะ</p>
+                            <p class="text-xs mt-0.5">รายชื่อที่สุ่มได้จะมาปรากฏที่นี่</p>
+                        </div>
+                    </div>
+
+                    <button type="button" id="clear-history-btn" class="w-full py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 transition-colors">
+                        ล้างประวัติผู้ชนะ
+                    </button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * ระบบสุ่มตัวเลขแบบ Cryptographically Secure (พร้อม fallback)
+         * ช่วยให้การสับเปลี่ยนลำดับและการสุ่มรายชื่อยุติธรรม ไม่เอนเอียง
+         */
+        function getRandomInt(maxExclusive) {
+            if (maxExclusive <= 1) return 0;
+            if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+                const range = 0x100000000;
+                const limit = range - (range % maxExclusive);
+                const buffer = new Uint32Array(1);
+                let value;
+                do {
+                    window.crypto.getRandomValues(buffer);
+                    value = buffer[0];
+                } while (value >= limit);
+                return value % maxExclusive;
+            }
+            return Math.floor(Math.random() * maxExclusive);
+        }
+
+        /**
+         * ระบบจัดการเสียงสังเคราะห์ด้วย Web Audio API
+         */
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+
+            playTick(pitchMultiplier = 1) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(520 * pitchMultiplier, now);
+                    osc.frequency.exponentialRampToValueAtTime(180, now + 0.045);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                } catch (e) {
+                    // ข้ามหากเบราว์เซอร์จำกัดการเล่นเสียง
+                }
+            }
+
+            playWin() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        const startTime = this.ctx.currentTime + idx * 0.085;
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, startTime);
+                        gain.gain.setValueAtTime(0.01, startTime);
+                        gain.gain.linearRampToValueAtTime(0.17, startTime + 0.03);
+                        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.65);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(startTime);
+                        osc.stop(startTime + 0.7);
+                    });
+                } catch (e) {
+                    // ข้ามข้อผิดพลาด
+                }
+            }
+        }
+
+        /**
+         * ระบบเอฟเฟกต์พลุกระดาษ (Confetti) รองรับจอความละเอียดสูง (DPR)
+         */
+        class ConfettiManager {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.particles = [];
+                this.animating = false;
+                this.colors = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6'];
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                this.resize();
+                window.addEventListener('resize', () => this.resize(), { passive: true });
+            }
+
+            resize() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                this.canvas.width = this.width * dpr;
+                this.canvas.height = this.height * dpr;
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            burst() {
+                if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    return;
+                }
+                this.resize();
+                const count = 100;
+                for (let i = 0; i < count; i++) {
+                    this.particles.push({
+                        x: this.width * (0.3 + Math.random() * 0.4),
+                        y: this.height * 0.52,
+                        vx: (Math.random() - 0.5) * 18,
+                        vy: (Math.random() - 1.15) * 17 - 4,
+                        size: Math.random() * 7 + 5,
+                        color: this.colors[Math.floor(Math.random() * this.colors.length)],
+                        rotation: Math.random() * 360,
+                        rotationSpeed: (Math.random() - 0.5) * 12,
+                        gravity: 0.42,
+                        drag: 0.97,
+                        opacity: 1
+                    });
+                }
+                if (!this.animating) {
+                    this.animating = true;
+                    this.loop();
+                }
+            }
+
+            loop() {
+                this.ctx.clearRect(0, 0, this.width, this.height);
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.vx *= p.drag;
+                    p.vy = p.vy * p.drag + p.gravity;
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rotation += p.rotationSpeed;
+                    p.opacity -= 0.0085;
+
+                    if (p.opacity <= 0 || p.y > this.height + 24) {
+                        this.particles.splice(i, 1);
+                        continue;
+                    }
+
+                    this.ctx.save();
+                    this.ctx.translate(p.x, p.y);
+                    this.ctx.rotate((p.rotation * Math.PI) / 180);
+                    this.ctx.globalAlpha = Math.max(0, p.opacity);
+                    this.ctx.fillStyle = p.color;
+                    this.ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                    this.ctx.restore();
+                }
+
+                if (this.particles.length > 0) {
+                    requestAnimationFrame(() => this.loop());
+                } else {
+                    this.ctx.clearRect(0, 0, this.width, this.height);
+                    this.animating = false;
+                }
+            }
+        }
+
+        /**
+         * ระบบจัดการหลักของแอปสุ่มรายชื่อ
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            const MAX_WINNERS_PER_ROUND = 20;
+            const sound = new SoundEffects();
+            const confetti = new ConfettiManager('confetti-canvas');
+
+            // ชุดข้อมูลตัวอย่าง (จากโค้ดต้นฉบับของผู้ใช้)
+            const PRESETS = {
+                students: [
+                    "กิตติพงศ์ วงศ์สุวรรณ", "ณัฐธิดา ศรีสุข", "ธนกฤต เจริญผล",
+                    "ปวริศา แก้วมณี", "พีรพัฒน์ มั่นคง", "แพรวา รัตนโชติ",
+                    "ภัทรพล สว่างวงศ์", "เมธาวี ดวงจันทร์", "วรัญญา ใจสะอาด",
+                    "ศุภณัฐ บุญมี", "อภิญญา เพชรรัตน์", "เอกชัย ธรรมรักษ์"
+                ],
+                team: [
+                    "พี่เอก (Design)", "น้องพลอย (Marketing)", "คุณบอส (Dev)",
+                    "พี่แนน (HR)", "น้องวิน (Content)", "คุณต้น (Sales)",
+                    "พี่มิ้นท์ (Accounting)", "น้องเจมส์ (Support)"
+                ],
+                food: [
+                    "ข้าวมันไก่ตอน", "กะเพราหมูกรอบไข่ดาว", "ก๋วยเตี๋ยวเรือน้ำตก",
+                    "สุกี้แห้งรวมมิตร", "ข้าวขาหมู", "ส้มตำไก่ย่าง",
+                    "ราเมนซุปกระดูกหมู", "ข้าวผัดต้มยำกุ้ง"
+                ]
+            };
+
+            const state = {
+                isSpinning: false,
+                history: [],
+                roundCounter: 1,
+                soundEnabled: true,
+                darkMode: false
+            };
+
+            const els = {
+                textarea: document.getElementById('names-textarea'),
+                participantBadge: document.getElementById('participant-count-badge'),
+                historyBadge: document.getElementById('history-count-badge'),
+                spinBtn: document.getElementById('spin-btn'),
+                spinBtnText: document.getElementById('spin-btn-text'),
+                stageBadgeText: document.getElementById('stage-badge-text'),
+                placeholderView: document.getElementById('placeholder-view'),
+                rollingView: document.getElementById('rolling-view'),
+                rollingName: document.getElementById('rolling-name'),
+                winnersView: document.getElementById('winners-view'),
+                winnersList: document.getElementById('winners-list'),
+                winnerCountInput: document.getElementById('winner-count'),
+                decWinnerBtn: document.getElementById('dec-winner-btn'),
+                incWinnerBtn: document.getElementById('inc-winner-btn'),
+                autoRemoveToggle: document.getElementById('auto-remove-toggle'),
+                tabParticipants: document.getElementById('tab-participants'),
+                tabHistory: document.getElementById('tab-history'),
+                panelParticipants: document.getElementById('panel-participants'),
+                panelHistory: document.getElementById('panel-history'),
+                historyListContainer: document.getElementById('history-list-container'),
+                emptyHistoryMsg: document.getElementById('empty-history-msg'),
+                soundToggleBtn: document.getElementById('sound-toggle-btn'),
+                iconSoundOn: document.getElementById('icon-sound-on'),
+                iconSoundOff: document.getElementById('icon-sound-off'),
+                themeToggleBtn: document.getElementById('theme-toggle-btn'),
+                iconSun: document.getElementById('icon-sun'),
+                iconMoon: document.getElementById('icon-moon'),
+                toastContainer: document.getElementById('toast-container'),
+                confirmModal: document.getElementById('confirm-modal'),
+                confirmDialogBox: document.getElementById('confirm-dialog-box'),
+                confirmTitle: document.getElementById('confirm-title'),
+                confirmMessage: document.getElementById('confirm-message'),
+                confirmOkBtn: document.getElementById('confirm-ok-btn'),
+                confirmCancelBtn: document.getElementById('confirm-cancel-btn'),
+            };
+
+            let closeConfirmModalFn = null;
+
+            function escapeHTML(str) {
+                const div = document.createElement('div');
+                div.textContent = String(str);
+                return div.innerHTML;
+            }
+
+            function showToast(message, type = 'info') {
+                // จำกัดจำนวน Toast สูงสุดไม่ให้ซ้อนรกหน้าจอ
+                while (els.toastContainer.children.length >= 3) {
+                    els.toastContainer.firstElementChild.remove();
+                }
+
+                const toast = document.createElement('div');
+                const colors = {
+                    info: 'bg-slate-800 dark:bg-slate-800 text-white border-slate-700',
+                    success: 'bg-emerald-600 text-white border-emerald-500',
+                    warning: 'bg-amber-500 text-white border-amber-400',
+                    error: 'bg-rose-600 text-white border-rose-500'
+                };
+                toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-sm font-medium flex items-center justify-between gap-3 animate-pop-in ${colors[type] || colors.info}`;
+                const span = document.createElement('span');
+                span.textContent = message;
+                toast.appendChild(span);
+                els.toastContainer.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateY(10px)';
+                    toast.style.transition = 'all 0.28s ease';
+                    setTimeout(() => toast.remove(), 280);
+                }, 2600);
+            }
+
+            function isModalOpen() {
+                return els.confirmModal.classList.contains('flex');
+            }
+
+            function showConfirm(title, message, onConfirm) {
+                const previouslyFocused = document.activeElement;
+                els.confirmTitle.textContent = title;
+                els.confirmMessage.textContent = message;
+                els.confirmModal.classList.remove('hidden');
+                els.confirmModal.classList.add('flex');
+
+                const cleanup = () => {
+                    els.confirmModal.classList.add('hidden');
+                    els.confirmModal.classList.remove('flex');
+                    els.confirmOkBtn.onclick = null;
+                    els.confirmCancelBtn.onclick = null;
+                    closeConfirmModalFn = null;
+                    if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+                        previouslyFocused.focus();
+                    }
+                };
+
+                closeConfirmModalFn = cleanup;
+
+                els.confirmOkBtn.onclick = () => {
+                    cleanup();
+                    onConfirm();
+                };
+                els.confirmCancelBtn.onclick = cleanup;
+                els.confirmCancelBtn.focus();
+            }
+
+            // ปิด Modal เมื่อคลิกพื้นหลังหรือกดปุ่ม Escape
+            els.confirmModal.addEventListener('click', (e) => {
+                if (e.target === els.confirmModal && closeConfirmModalFn) {
+                    closeConfirmModalFn();
+                }
+            });
+
+            function getNamesList() {
+                return els.textarea.value
+                    .split(/\r?\n/)
+                    .map(name => name.trim())
+                    .filter(name => name.length > 0);
+            }
+
+            function normalizeWinnerCount() {
+                let val = parseInt(els.winnerCountInput.value, 10);
+                if (Number.isNaN(val) || val < 1) val = 1;
+                if (val > MAX_WINNERS_PER_ROUND) val = MAX_WINNERS_PER_ROUND;
+                els.winnerCountInput.value = val;
+                return val;
+            }
+
+            function syncData() {
+                const names = getNamesList();
+                els.participantBadge.textContent = names.length;
+                els.historyBadge.textContent = state.history.length;
+
+                try {
+                    localStorage.setItem('lucky_picker_names', els.textarea.value);
+                    localStorage.setItem('lucky_picker_history', JSON.stringify(state.history));
+                    localStorage.setItem('lucky_picker_round', String(state.roundCounter));
+                    localStorage.setItem('lucky_picker_auto_remove', els.autoRemoveToggle.checked ? '1' : '0');
+                } catch (e) {
+                    // ข้ามหาก LocalStorage ถูกจำกัดใน Sandbox
+                }
+            }
+
+            function setSoundEnabled(enabled, announce = false) {
+                state.soundEnabled = Boolean(enabled);
+                sound.enabled = state.soundEnabled;
+                els.soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
+
+                if (state.soundEnabled) {
+                    els.iconSoundOn.classList.remove('hidden');
+                    els.iconSoundOff.classList.add('hidden');
+                    if (announce) {
+                        sound.playTick(1.2);
+                        showToast('เปิดเสียงเอฟเฟกต์แล้ว', 'info');
+                    }
+                } else {
+                    els.iconSoundOn.classList.add('hidden');
+                    els.iconSoundOff.classList.remove('hidden');
+                    if (announce) {
+                        showToast('ปิดเสียงเอฟเฟกต์แล้ว', 'info');
+                    }
+                }
+
+                try {
+                    localStorage.setItem('lucky_picker_sound', state.soundEnabled ? 'on' : 'off');
+                } catch (e) {}
+            }
+
+            function setDarkMode(isDark) {
+                state.darkMode = Boolean(isDark);
+                if (state.darkMode) {
+                    document.documentElement.classList.add('dark');
+                    els.iconSun.classList.remove('hidden');
+                    els.iconMoon.classList.add('hidden');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    els.iconSun.classList.add('hidden');
+                    els.iconMoon.classList.remove('hidden');
+                }
+                try {
+                    localStorage.setItem('lucky_picker_theme', state.darkMode ? 'dark' : 'light');
+                } catch (e) {}
+            }
+
+            function loadSavedData() {
+                try {
+                    const savedNames = localStorage.getItem('lucky_picker_names');
+                    const savedHistory = localStorage.getItem('lucky_picker_history');
+                    const savedRound = localStorage.getItem('lucky_picker_round');
+                    const savedTheme = localStorage.getItem('lucky_picker_theme');
+                    const savedSound = localStorage.getItem('lucky_picker_sound');
+                    const savedAutoRemove = localStorage.getItem('lucky_picker_auto_remove');
+
+                    if (savedNames !== null) {
+                        els.textarea.value = savedNames;
+                    } else {
+                        els.textarea.value = PRESETS.students.join('\n');
+                    }
+
+                    if (savedHistory) {
+                        const parsed = JSON.parse(savedHistory);
+                        if (Array.isArray(parsed)) {
+                            state.history = parsed.filter(item => item && typeof item.name === 'string');
+                        }
+                    }
+                    if (savedRound) {
+                        state.roundCounter = Math.max(1, parseInt(savedRound, 10) || 1);
+                    }
+                    if (savedAutoRemove !== null) {
+                        els.autoRemoveToggle.checked = savedAutoRemove === '1';
+                    }
+                    if (savedTheme === 'dark') {
+                        setDarkMode(true);
+                    }
+                    if (savedSound === 'off') {
+                        setSoundEnabled(false, false);
+                    }
+                } catch (e) {
+                    els.textarea.value = PRESETS.students.join('\n');
+                }
+
+                renderHistory();
+                syncData();
+            }
+
+            // Fisher-Yates Shuffle ร่วมกับ Cryptographic RNG
+            function shuffleArray(array) {
+                const arr = [...array];
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = getRandomInt(i + 1);
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+                return arr;
+            }
+
+            function startSpin() {
+                if (state.isSpinning || isModalOpen()) return;
+
+                const names = getNamesList();
+                if (names.length === 0) {
+                    switchTab('participants');
+                    els.textarea.classList.add('animate-shake', 'border-rose-500');
+                    setTimeout(() => els.textarea.classList.remove('animate-shake', 'border-rose-500'), 450);
+                    showToast('กรุณาเพิ่มรายชื่ออย่างน้อย 1 ชื่อก่อนเริ่มสุ่ม', 'warning');
+                    els.textarea.focus();
+                    return;
+                }
+
+                let targetCount = normalizeWinnerCount();
+                if (targetCount > names.length) {
+                    targetCount = names.length;
+                    els.winnerCountInput.value = targetCount;
+                    showToast(`ปรับจำนวนผู้ชนะเป็น ${targetCount} คน ตามรายชื่อที่มีอยู่`, 'info');
+                }
+
+                state.isSpinning = true;
+                els.spinBtn.disabled = true;
+                els.spinBtnText.textContent = 'กำลังสุ่มรายชื่อ...';
+                els.stageBadgeText.textContent = 'กำลังค้นหาผู้โชคดี...';
+
+                els.placeholderView.classList.add('hidden');
+                els.winnersView.classList.add('hidden');
+                els.rollingView.classList.remove('hidden');
+
+                const shuffled = shuffleArray(names);
+                const selectedWinners = shuffled.slice(0, targetCount);
+
+                let step = 0;
+                const totalSteps = 32;
+                let currentDelay = 45;
+                let lastPreview = null;
+
+                function pickRollingPreview() {
+                    if (names.length <= 1) return names[0];
+                    let candidate;
+                    let guard = 0;
+                    do {
+                        candidate = names[getRandomInt(names.length)];
+                        guard++;
+                    } while (candidate === lastPreview && guard < 6);
+                    lastPreview = candidate;
+                    return candidate;
+                }
+
+                function runStep() {
+                    step++;
+                    els.rollingName.textContent = pickRollingPreview();
+                    els.rollingName.style.transform = `scale(${1 + (step % 2 === 0 ? 0.04 : -0.02)})`;
+
+                    sound.playTick(0.85 + (step / totalSteps) * 0.45);
+
+                    if (step < totalSteps) {
+                        // แก้ไขลำดับเงื่อนไข Easing ให้ช่วง 80% ท้ายชะลอตัวลงอย่างนุ่มนวลและทำงานได้จริง
+                        if (step > totalSteps * 0.8) {
+                            currentDelay += 35;
+                        } else if (step > totalSteps * 0.6) {
+                            currentDelay += 18;
+                        }
+                        setTimeout(runStep, currentDelay);
+                    } else {
+                        finishSpin(selectedWinners);
+                    }
+                }
+
+                runStep();
+            }
+
+            function finishSpin(winners) {
+                state.isSpinning = false;
+                els.spinBtn.disabled = false;
+                els.spinBtnText.textContent = 'สุ่มอีกครั้ง';
+                els.stageBadgeText.textContent = winners.length > 1
+                    ? `ขอแสดงความยินดีกับผู้โชคดีทั้ง ${winners.length} ท่าน!`
+                    : 'ขอแสดงความยินดีกับผู้โชคดี!';
+
+                els.rollingView.classList.add('hidden');
+                els.winnersView.classList.remove('hidden');
+                els.winnersList.innerHTML = '';
+
+                const currentRound = state.roundCounter;
+
+                winners.forEach((winner, index) => {
+                    const card = document.createElement('div');
+                    const isSingle = winners.length === 1;
+
+                    card.className = isSingle
+                        ? 'w-full max-w-lg p-6 sm:p-8 rounded-2xl bg-gradient-to-br from-indigo-500/10 via-violet-500/10 to-purple-500/10 dark:from-indigo-500/20 dark:to-purple-500/20 border-2 border-indigo-500/40 dark:border-indigo-400/40 shadow-lg animate-pop-in'
+                        : 'px-5 py-3.5 rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-50 dark:from-indigo-950/70 dark:to-violet-950/70 border border-indigo-200 dark:border-indigo-700/60 shadow-sm animate-pop-in flex items-center gap-2.5';
+
+                    card.style.animationDelay = `${index * 75}ms`;
+
+                    if (isSingle) {
+                        card.innerHTML = `
+                            <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">🎉 ผู้โชคดีรอบที่ ${currentRound} 🎉</div>
+                            <div class="font-display text-3xl sm:text-5xl font-bold text-slate-900 dark:text-white break-words leading-tight">${escapeHTML(winner)}</div>
+                        `;
+                    } else {
+                        card.innerHTML = `
+                            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-display font-bold flex items-center justify-center shrink-0">${index + 1}</span>
+                            <span class="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white break-words">${escapeHTML(winner)}</span>
+                        `;
+                    }
+
+                    els.winnersList.appendChild(card);
+                });
+
+                sound.playWin();
+                confetti.burst();
+
+                const now = new Date();
+                const timeStr = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                winners.forEach(name => {
+                    state.history.unshift({
+                        name,
+                        time: timeStr,
+                        round: currentRound
+                    });
+                });
+
+                state.roundCounter++;
+
+                if (els.autoRemoveToggle.checked) {
+                    const remainingNames = [...getNamesList()];
+                    winners.forEach(winName => {
+                        const idx = remainingNames.indexOf(winName);
+                        if (idx !== -1) {
+                            remainingNames.splice(idx, 1);
+                        }
+                    });
+                    els.textarea.value = remainingNames.join('\n');
+                }
+
+                renderHistory();
+                syncData();
+            }
+
+            function renderHistory() {
+                Array.from(els.historyListContainer.children).forEach(child => {
+                    if (child.id !== 'empty-history-msg') {
+                        child.remove();
+                    }
+                });
+
+                if (state.history.length === 0) {
+                    els.emptyHistoryMsg.classList.remove('hidden');
+                    return;
+                }
+
+                els.emptyHistoryMsg.classList.add('hidden');
+
+                const fragment = document.createDocumentFragment();
+                state.history.forEach((item) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60';
+                    row.innerHTML = `
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="px-2 py-0.5 rounded-md text-xs font-display font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 shrink-0">
+                                รอบ ${escapeHTML(item.round)}
+                            </span>
+                            <span class="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">${escapeHTML(item.name)}</span>
+                        </div>
+                        <span class="text-xs font-display text-slate-400 dark:text-slate-500 shrink-0 ml-2">${escapeHTML(item.time)}</span>
+                    `;
+                    fragment.appendChild(row);
+                });
+                els.historyListContainer.appendChild(fragment);
+            }
+
+            function switchTab(tabName) {
+                const isParticipants = tabName === 'participants';
+                els.panelParticipants.classList.toggle('hidden', !isParticipants);
+                els.panelHistory.classList.toggle('hidden', isParticipants);
+
+                els.tabParticipants.setAttribute('aria-selected', String(isParticipants));
+                els.tabHistory.setAttribute('aria-selected', String(!isParticipants));
+
+                const activeClass = 'py-2.5 px-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
+                const inactiveClass = 'py-2.5 px-3 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500';
+
+                els.tabParticipants.className = isParticipants ? activeClass : inactiveClass;
+                els.tabHistory.className = !isParticipants ? activeClass : inactiveClass;
+            }
+
+            async function copyTextToClipboard(text) {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        return true;
+                    } catch (err) {
+                        // Fallback ด้านล่างสำหรับ Sandbox iFrame
+                    }
+                }
+                const tempInput = document.createElement('textarea');
+                tempInput.value = text;
+                tempInput.setAttribute('readonly', '');
+                tempInput.style.position = 'fixed';
+                tempInput.style.opacity = '0';
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                let copied = false;
+                try {
+                    copied = document.execCommand('copy');
+                } catch (err) {
+                    copied = false;
+                }
+                document.body.removeChild(tempInput);
+                return copied;
+            }
+
+            // --- ผูก Event Listeners ---
+
+            els.spinBtn.addEventListener('click', startSpin);
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && isModalOpen() && closeConfirmModalFn) {
+                    e.preventDefault();
+                    closeConfirmModalFn();
+                    return;
+                }
+
+                if (e.code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                    const active = document.activeElement;
+                    const tag = active ? active.tagName : '';
+                    const isInteractive = tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'BUTTON' || tag === 'SELECT' || (active && active.isContentEditable);
+                    if (!isInteractive && !isModalOpen()) {
+                        e.preventDefault();
+                        startSpin();
+                    }
+                }
+            });
+
+            els.textarea.addEventListener('input', syncData);
+            els.autoRemoveToggle.addEventListener('change', syncData);
+            els.winnerCountInput.addEventListener('change', normalizeWinnerCount);
+            els.winnerCountInput.addEventListener('blur', normalizeWinnerCount);
+
+            els.decWinnerBtn.addEventListener('click', () => {
+                const val = normalizeWinnerCount();
+                if (val > 1) els.winnerCountInput.value = val - 1;
+            });
+
+            els.incWinnerBtn.addEventListener('click', () => {
+                const val = normalizeWinnerCount();
+                if (val < MAX_WINNERS_PER_ROUND) els.winnerCountInput.value = val + 1;
+            });
+
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const key = btn.getAttribute('data-preset');
+                    if (PRESETS[key]) {
+                        els.textarea.value = PRESETS[key].join('\n');
+                        syncData();
+                        showToast(`โหลดชุดข้อมูลตัวอย่าง "${btn.textContent.trim()}" เรียบร้อยแล้ว`, 'success');
+                    }
+                });
+            });
+
+            document.getElementById('shuffle-list-btn').addEventListener('click', () => {
+                const names = getNamesList();
+                if (names.length < 2) {
+                    showToast('ต้องมีอย่างน้อย 2 รายชื่อเพื่อสลับลำดับ', 'info');
+                    return;
+                }
+                els.textarea.value = shuffleArray(names).join('\n');
+                syncData();
+                showToast('สลับลำดับรายชื่อเรียบร้อยแล้ว', 'info');
+            });
+
+            document.getElementById('dedupe-list-btn').addEventListener('click', () => {
+                const names = getNamesList();
+                if (names.length === 0) return;
+                const uniqueNames = [...new Set(names)];
+                const removedCount = names.length - uniqueNames.length;
+                if (removedCount === 0) {
+                    showToast('ไม่พบรายชื่อที่ซ้ำกัน', 'info');
+                    return;
+                }
+                els.textarea.value = uniqueNames.join('\n');
+                syncData();
+                showToast(`ลบรายชื่อที่ซ้ำออก ${removedCount} รายการ`, 'success');
+            });
+
+            document.getElementById('import-file-input').addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const rawContent = String(event.target.result || '').replace(/^\uFEFF/, '');
+                    const importedNames = rawContent
+                        .split(/\r?\n|,/)
+                        .map(item => item.trim().replace(/^["']|["']$/g, '').trim())
+                        .filter(item => item.length > 0);
+
+                    if (importedNames.length > 0) {
+                        const current = getNamesList();
+                        els.textarea.value = [...current, ...importedNames].join('\n');
+                        syncData();
+                        showToast(`นำเข้าสำเร็จ ${importedNames.length} รายชื่อ`, 'success');
+                    } else {
+                        showToast('ไม่พบข้อมูลรายชื่อในไฟล์ที่เลือก', 'warning');
+                    }
+                    e.target.value = '';
+                };
+                reader.onerror = () => {
+                    showToast('เกิดข้อผิดพลาดในการอ่านไฟล์', 'error');
+                    e.target.value = '';
+                };
+                reader.readAsText(file, 'UTF-8');
+            });
+
+            document.getElementById('clear-list-btn').addEventListener('click', () => {
+                if (getNamesList().length === 0) return;
+                showConfirm('ล้างรายชื่อทั้งหมด', 'คุณต้องการลบรายชื่อทั้งหมดในช่องกรอกใช่หรือไม่?', () => {
+                    els.textarea.value = '';
+                    syncData();
+                    showToast('ล้างรายชื่อทั้งหมดแล้ว', 'info');
+                });
+            });
+
+            els.tabParticipants.addEventListener('click', () => switchTab('participants'));
+            els.tabHistory.addEventListener('click', () => switchTab('history'));
+
+            document.getElementById('copy-history-btn').addEventListener('click', async () => {
+                if (state.history.length === 0) {
+                    showToast('ยังไม่มีรายชื่อผู้ชนะให้คัดลอก', 'warning');
+                    return;
+                }
+                const textToCopy = state.history
+                    .slice()
+                    .reverse()
+                    .map((item, idx) => `${idx + 1}. ${item.name} (รอบที่ ${item.round})`)
+                    .join('\n');
+
+                const ok = await copyTextToClipboard(textToCopy);
+                if (ok) {
+                    showToast('คัดลอกรายชื่อผู้ชนะลงคลิปบอร์ดแล้ว', 'success');
+                } else {
+                    showToast('ไม่สามารถคัดลอกได้ กรุณาลองใหม่อีกครั้ง', 'error');
+                }
+            });
+
+            document.getElementById('restore-history-btn').addEventListener('click', () => {
+                if (state.history.length === 0) {
+                    showToast('ไม่มีรายชื่อผู้ชนะให้คืนค่า', 'info');
+                    return;
+                }
+                const restoredNames = state.history.map(item => item.name).reverse();
+                const current = getNamesList();
+                els.textarea.value = [...current, ...restoredNames].join('\n');
+
+                state.history = [];
+                state.roundCounter = 1;
+                renderHistory();
+                syncData();
+                switchTab('participants');
+                showToast(`คืนค่า ${restoredNames.length} รายชื่อกลับสู่รายการสุ่มแล้ว`, 'success');
+            });
+
+            document.getElementById('clear-history-btn').addEventListener('click', () => {
+                if (state.history.length === 0) return;
+                showConfirm('ล้างประวัติผู้ชนะ', 'คุณต้องการลบประวัติผู้ชนะทั้งหมดใช่หรือไม่?', () => {
+                    state.history = [];
+                    state.roundCounter = 1;
+                    renderHistory();
+                    syncData();
+                    showToast('ล้างประวัติผู้ชนะเรียบร้อยแล้ว', 'info');
+                });
+            });
+
+            els.soundToggleBtn.addEventListener('click', () => {
+                setSoundEnabled(!state.soundEnabled, true);
+            });
+
+            els.themeToggleBtn.addEventListener('click', () => {
+                setDarkMode(!state.darkMode);
+            });
+
+            loadSavedData();
+        });
+    </script>
+</body>
+</html>
